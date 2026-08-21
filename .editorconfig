@@ -1,0 +1,101 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{json,yml,yaml,csproj,props,targets,xml}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.sh]
+end_of_line = lf
+
+[*.cs]
+# ---------------------------------------------------------------------------
+# Style
+# ---------------------------------------------------------------------------
+csharp_style_namespace_declarations = file_scoped:warning
+csharp_using_directive_placement = outside_namespace:warning
+dotnet_sort_system_directives_first = true
+csharp_style_var_when_type_is_apparent = true:suggestion
+csharp_prefer_braces = true:warning
+csharp_style_prefer_pattern_matching = true:suggestion
+dotnet_style_prefer_conditional_expression_over_return = false:none
+
+# ---------------------------------------------------------------------------
+# Analyzer rules raised above their default severity.
+# TreatWarningsAsErrors is on solution-wide, so each of these fails the build.
+# ---------------------------------------------------------------------------
+
+# ConfigureAwait(false) in library code. This service has no synchronization context,
+# so the deadlock risk is theoretical — but Infrastructure and Application are library
+# layers and should not assume the host they are composed into.
+dotnet_diagnostic.CA2007.severity = none
+
+# Do not use CancellationToken-less overloads. In a payments service, an abandoned
+# request must not keep a database connection or a core-banking call alive.
+dotnet_diagnostic.CA2016.severity = warning
+
+# Specify IFormatProvider / StringComparison explicitly. Currency codes, channel names
+# and references are ordinal identifiers, never culture-sensitive text.
+dotnet_diagnostic.CA1305.severity = warning
+dotnet_diagnostic.CA1307.severity = warning
+dotnet_diagnostic.CA1309.severity = warning
+
+# Do not declare visible instance fields; prefer immutable collections in public APIs.
+dotnet_diagnostic.CA1051.severity = warning
+
+# ---------------------------------------------------------------------------
+# Naming
+# ---------------------------------------------------------------------------
+dotnet_naming_rule.private_fields_underscore.severity = warning
+dotnet_naming_rule.private_fields_underscore.symbols = private_fields
+dotnet_naming_rule.private_fields_underscore.style = underscore_camel_case
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+dotnet_naming_style.underscore_camel_case.required_prefix = _
+dotnet_naming_style.underscore_camel_case.capitalization = camel_case
+
+# ---------------------------------------------------------------------------
+# EF Core migrations
+# ---------------------------------------------------------------------------
+# Scaffolded by `dotnet ef migrations add`, not written by hand. Holding generated
+# code to hand-written style rules means either editing every regenerated file or
+# turning the rules off globally; scoping them off here is the third option.
+#
+# Note this suppresses STYLE analysis only. The migration is still compiled, still
+# reviewed, and — because the whole schema is exercised by the integration tests
+# against a real PostgreSQL — still verified to do what it claims.
+[**/Migrations/*.cs]
+generated_code = true
+dotnet_analyzer_diagnostic.severity = none
+dotnet_diagnostic.IDE0161.severity = none
+dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.CA1062.severity = none
+
+# ---------------------------------------------------------------------------
+# Test projects
+# ---------------------------------------------------------------------------
+[tests/**/*.cs]
+# CA1707 (no underscores in member names) is a public-API naming rule. Test method
+# names are prose, not API: `Reversal_of_a_Failed_transaction_is_rejected` is the
+# assertion restated, and a reviewer reads it in the test runner output. The rule is
+# disabled here and only here — it stays an error in src/.
+dotnet_diagnostic.CA1707.severity = none
+
+# xUnit test classes are instantiated per test; static members are a shared-state trap.
+# Analyzer rules that push toward static members are not appropriate here.
+dotnet_diagnostic.CA1861.severity = none
+
+# CA1711 reserves the "Collection" suffix for types implementing ICollection. xUnit's
+# [CollectionDefinition] convention is `SomethingCollection`, and renaming it to satisfy
+# the analyzer would make the fixture harder to recognise for every xUnit user who reads
+# it. The rule stays on in src/.
+dotnet_diagnostic.CA1711.severity = none

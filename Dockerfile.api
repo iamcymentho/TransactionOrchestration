@@ -1,0 +1,62 @@
+# syntax=docker/dockerfile:1
+# ==============================================================================
+# Build:  docker build --file Dockerfile.api --tag orchestration-api .
+#
+# This file lives at the repository root because the root IS the build context:
+# Directory.Build.props, Directory.Packages.props and global.json are all required
+# for a restore to succeed, since central package management keeps the version
+# numbers outside the .csproj files. A Dockerfile that sits somewhere it cannot be
+# built from is a trap for the next person.
+#
+# There are two deployables, so two Dockerfiles: Dockerfile.api and Dockerfile.worker.
+# ==============================================================================
+
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+
+# Copy the build configuration and every project file first, then restore. This layer
+# is invalidated only when a dependency changes, not when a .cs file does — which is
+# the difference between a 5-second rebuild and a 90-second one.
+# .editorconfig is part of the build, not just editor cosmetics: with
+# TreatWarningsAsErrors on, it carries the analyzer severities — including the rules
+# switched off for scaffolded EF migrations. Omitting it makes the container build
+# behave differently from the local one, which is the worst kind of build difference.
+COPY global.json .editorconfig Directory.Build.props Directory.Build.targets Directory.Packages.props ./
+COPY src/TransactionOrchestration.Domain/TransactionOrchestration.Domain.csproj                 src/TransactionOrchestration.Domain/
+COPY src/TransactionOrchestration.Application/TransactionOrchestration.Application.csproj       src/TransactionOrchestration.Application/
+COPY src/TransactionOrchestration.Infrastructure/TransactionOrchestration.Infrastructure.csproj src/TransactionOrchestration.Infrastructure/
+COPY src/TransactionOrchestration.Api/TransactionOrchestration.Api.csproj                       src/TransactionOrchestration.Api/
+
+RUN dotnet restore src/TransactionOrchestration.Api/TransactionOrchestration.Api.csproj
+
+COPY src/ src/
+
+RUN dotnet publish src/TransactionOrchestration.Api/TransactionOrchestration.Api.csproj \
+    --configuration Release \
+    --no-restore \
+    --output /app \
+    -p:ContinuousIntegrationBuild=true
+
+# ------------------------------------------------------------------------------
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
+
+# curl is here solely so the Compose healthcheck can probe /health/live. The aspnet
+# image ships no HTTP client. If this were a production image the probe would be an
+# HTTP GET issued by the orchestrator instead, and curl would come out.
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends curl \
+    && rm --recursive --force /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY --from=build /app .
+
+ENV ASPNETCORE_HTTP_PORTS=8080 \
+    DOTNET_EnableDiagnostics=0
+
+EXPOSE 8080
+
+# APP_UID (1654) is defined by the base image. Running as root inside a container is
+# the kind of finding that ends up in a security review, so it is dealt with here.
+USER $APP_UID
+
+ENTRYPOINT ["dotnet", "TransactionOrchestration.Api.dll"]

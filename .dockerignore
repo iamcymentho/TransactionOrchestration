@@ -1,0 +1,30 @@
+# Keep the build context small and, more importantly, keep local secrets and build
+# output from ever entering an image layer.
+
+**/bin/
+**/obj/
+**/out/
+**/.vs/
+**/.vscode/
+**/.idea/
+**/*.user
+**/TestResults/
+
+.git/
+.github/
+.gitignore
+.dockerignore
+.env
+**/*.env
+
+docs/
+tests/
+README.md
+LICENSE
+docker-compose*.yml
+
+# The build recipe does not need to be inside the context it builds.
+Dockerfile*
+
+# .config/dotnet-tools.json IS needed — Dockerfile.migrations restores dotnet-ef from
+# it — so the .config directory must not be excluded here.

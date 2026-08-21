@@ -1,0 +1,19 @@
+* text=auto eol=lf
+
+# These are executed inside Linux containers. A CRLF line ending turns the shebang
+# into `/bin/bash\r`, which fails with a "no such file or directory" that names a
+# file that plainly exists — an hour of a reviewer's life for no reason.
+*.sh            text eol=lf
+Dockerfile*     text eol=lf
+docker-compose*.yml text eol=lf
+
+*.sln           text eol=crlf
+*.csproj        text eol=lf
+*.props         text eol=lf
+*.targets       text eol=lf
+*.cs            text eol=lf diff=csharp
+*.md            text eol=lf
+
+*.png  binary
+*.jpg  binary
+*.ico  binary

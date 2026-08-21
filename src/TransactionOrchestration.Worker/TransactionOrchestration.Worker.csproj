@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <UserSecretsId>transaction-orchestration-worker</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TransactionOrchestration.Infrastructure\TransactionOrchestration.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Serilog.Extensions.Hosting" />
+    <PackageReference Include="Serilog.Settings.Configuration" />
+    <PackageReference Include="Serilog.Formatting.Compact" />
+    <PackageReference Include="Serilog.Sinks.Console" />
+  </ItemGroup>
+
+  <!--
+    Deliberately no InternalsVisibleTo. Top-level statements generate an internal
+    `Program` in the GLOBAL namespace, so exposing this assembly's internals to the test
+    project makes that type collide with the API's public `Program` and
+    WebApplicationFactory<Program> stops compiling. The worker's background services are
+    public and are hosted directly in tests, which needs no privileged access.
+  -->
+
+</Project>

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    References every layer on purpose. This project is the one place in the solution
+    that is allowed to see all of them at once, because its job is to assert that
+    they cannot see each other.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TransactionOrchestration.Domain\TransactionOrchestration.Domain.csproj" />
+    <ProjectReference Include="..\..\src\TransactionOrchestration.Application\TransactionOrchestration.Application.csproj" />
+    <ProjectReference Include="..\..\src\TransactionOrchestration.Infrastructure\TransactionOrchestration.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\TransactionOrchestration.Api\TransactionOrchestration.Api.csproj" />
+    <ProjectReference Include="..\..\src\TransactionOrchestration.Worker\TransactionOrchestration.Worker.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="FluentAssertions" />
+    <PackageReference Include="NetArchTest.Rules" />
+    <PackageReference Include="coverlet.collector" />
+  </ItemGroup>
+
+</Project>

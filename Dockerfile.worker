@@ -1,0 +1,42 @@
+# syntax=docker/dockerfile:1
+# ==============================================================================
+# Build:  docker build --file Dockerfile.worker --tag orchestration-worker .
+#
+# Lives at the repository root because the root is the build context. See the header
+# of Dockerfile.api for the full reasoning.
+# ==============================================================================
+
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+
+# See Dockerfile.api for why .editorconfig is copied.
+COPY global.json .editorconfig Directory.Build.props Directory.Build.targets Directory.Packages.props ./
+COPY src/TransactionOrchestration.Domain/TransactionOrchestration.Domain.csproj                 src/TransactionOrchestration.Domain/
+COPY src/TransactionOrchestration.Application/TransactionOrchestration.Application.csproj       src/TransactionOrchestration.Application/
+COPY src/TransactionOrchestration.Infrastructure/TransactionOrchestration.Infrastructure.csproj src/TransactionOrchestration.Infrastructure/
+COPY src/TransactionOrchestration.Worker/TransactionOrchestration.Worker.csproj                 src/TransactionOrchestration.Worker/
+
+RUN dotnet restore src/TransactionOrchestration.Worker/TransactionOrchestration.Worker.csproj
+
+COPY src/ src/
+
+RUN dotnet publish src/TransactionOrchestration.Worker/TransactionOrchestration.Worker.csproj \
+    --configuration Release \
+    --no-restore \
+    --output /app \
+    -p:ContinuousIntegrationBuild=true
+
+# ------------------------------------------------------------------------------
+# The worker serves no HTTP, so it uses the smaller runtime image and needs no curl.
+# Its liveness is expressed by the process staying up; its actual health is a metric
+# (outbox backlog age, reconciliation lag), which is phase 9/10 work.
+FROM mcr.microsoft.com/dotnet/runtime:8.0 AS final
+
+WORKDIR /app
+COPY --from=build /app .
+
+ENV DOTNET_EnableDiagnostics=0
+
+USER $APP_UID
+
+ENTRYPOINT ["dotnet", "TransactionOrchestration.Worker.dll"]

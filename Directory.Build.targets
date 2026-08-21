@@ -1,0 +1,59 @@
+<Project>
+
+  <!--
+    ============================================================================
+    Dependency rule enforcement, layer 1 of 2: MSBuild.
+
+    The brief asks for "an architecture test that fails the build". There are two
+    distinct things to enforce and they need two distinct mechanisms:
+
+      1. PROJECT REFERENCE DIRECTION. Enforced here, at build time, before any
+         compilation happens. A violation is a hard MSBuild error (ARCH001) — the
+         solution does not compile. You do not need to run the tests to find out.
+
+      2. TYPE AND NAMESPACE COUPLING. Enforced by NetArchTest in
+         tests/TransactionOrchestration.Architecture.Tests. MSBuild cannot see this:
+         Application could reference Npgsql directly as a *package* without any
+         forbidden ProjectReference, and the rule below would happily pass.
+
+    Neither alone is sufficient, which is why both exist. The rules live centrally
+    in this file rather than in each .csproj so that a project cannot opt itself out
+    of the check by editing its own file.
+    ============================================================================
+  -->
+
+  <ItemGroup>
+    <!-- Forbids is a ;-delimited, ;-bracketed set of project names this layer may not reference. -->
+    <LayerDependencyRule Include="TransactionOrchestration.Domain"
+                         Forbids=";TransactionOrchestration.Application;TransactionOrchestration.Infrastructure;TransactionOrchestration.Api;TransactionOrchestration.Worker;" />
+    <LayerDependencyRule Include="TransactionOrchestration.Application"
+                         Forbids=";TransactionOrchestration.Infrastructure;TransactionOrchestration.Api;TransactionOrchestration.Worker;" />
+    <LayerDependencyRule Include="TransactionOrchestration.Infrastructure"
+                         Forbids=";TransactionOrchestration.Api;TransactionOrchestration.Worker;" />
+    <!-- Api and Worker are the composition roots. They may reference inward freely,
+         but not each other: shared behaviour belongs in Infrastructure. -->
+    <LayerDependencyRule Include="TransactionOrchestration.Api"
+                         Forbids=";TransactionOrchestration.Worker;" />
+    <LayerDependencyRule Include="TransactionOrchestration.Worker"
+                         Forbids=";TransactionOrchestration.Api;" />
+  </ItemGroup>
+
+  <Target Name="EnforceLayerDependencyRule" BeforeTargets="PrepareForBuild">
+
+    <PropertyGroup>
+      <_ForbiddenForThisProject>@(LayerDependencyRule->WithMetadataValue('Identity','$(MSBuildProjectName)')->'%(Forbids)')</_ForbiddenForThisProject>
+    </PropertyGroup>
+
+    <ItemGroup Condition="'$(_ForbiddenForThisProject)' != ''">
+      <_LayerViolation Include="%(ProjectReference.Filename)"
+                       Condition="$(_ForbiddenForThisProject.Contains(';%(ProjectReference.Filename);'))" />
+    </ItemGroup>
+
+    <Error Condition="'@(_LayerViolation)' != ''"
+           Code="ARCH001"
+           File="$(MSBuildProjectFullPath)"
+           Text="Dependency rule violation: $(MSBuildProjectName) must not reference @(_LayerViolation, ', '). Dependencies point inward only (Domain &lt;- Application &lt;- Infrastructure &lt;- Api/Worker). See docs/adr/0001-service-shape.md." />
+
+  </Target>
+
+</Project>

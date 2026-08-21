@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\TransactionOrchestration.Domain\TransactionOrchestration.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      FluentValidation only. No EF Core, no Npgsql, no ASP.NET Core: this layer owns
+      the use cases and the port interfaces, and must be testable without a database
+      or a web host. The architecture tests assert this at the type level, because a
+      PackageReference is invisible to the MSBuild dependency-rule check.
+    -->
+    <PackageReference Include="FluentValidation" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+  </ItemGroup>
+
+</Project>

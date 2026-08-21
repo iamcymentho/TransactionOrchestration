@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TransactionOrchestration.Api\TransactionOrchestration.Api.csproj" />
+    <ProjectReference Include="..\..\src\TransactionOrchestration.Worker\TransactionOrchestration.Worker.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="FluentAssertions" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <!-- Real PostgreSQL in a container. The concurrency guarantees this service
+         depends on are properties of PostgreSQL, not of EF Core; an in-memory or
+         SQLite provider would make the highest-value tests in this repo vacuous. -->
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="coverlet.collector" />
+  </ItemGroup>
+
+</Project>

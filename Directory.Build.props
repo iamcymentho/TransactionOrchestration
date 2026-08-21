@@ -1,0 +1,50 @@
+<Project>
+
+  <PropertyGroup>
+    <!--
+      net8.0 is the current LTS. In a bank, "supported until November 2026 with a
+      documented upgrade path" is a procurement question, not a taste question.
+    -->
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>12.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+
+    <!--
+      Warnings are errors. This is a financial service; a nullable-reference warning
+      is a NullReferenceException that has not happened yet. If a specific warning
+      needs suppressing, it gets suppressed at the line with a justification comment,
+      not globally.
+    -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- CS1591: missing XML comment. Documentation file is on for the OpenAPI
+         descriptions, not to force a comment onto every private member.
+         CS1573: partially documented parameter lists. Documenting only the parameter
+         that is not obvious from its name and type is a deliberate choice; the rule
+         would force `<param name="context">The context.</param>` noise around the one
+         line that actually says something. -->
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+
+    <IsPackable>false</IsPackable>
+    <RootNamespace>$(MSBuildProjectName)</RootNamespace>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(ContinuousIntegrationBuild)' == 'true'">
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+  <!-- Test projects: shared defaults so each test .csproj stays about what it tests. -->
+  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
+    <IsTestProject>true</IsTestProject>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+</Project>

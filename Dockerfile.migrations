@@ -1,0 +1,59 @@
+# syntax=docker/dockerfile:1
+# ==============================================================================
+# The migration runner. A one-shot container that applies the schema and exits.
+#
+# WHY THIS IS A SEPARATE CONTAINER, AND NOT STARTUP CODE IN THE API:
+#
+#   1. The API connects as orchestration_app, which holds no DDL privilege at all.
+#      It could not apply a migration if it wanted to — and that is the point, since
+#      it is what makes revoking UPDATE/DELETE on the audit table a real control
+#      rather than a suggestion. This container connects as orchestration_owner.
+#
+#   2. N replicas racing to migrate the same schema on startup is a well-known way
+#      to corrupt one. A one-shot container runs exactly once, and Compose's
+#      service_completed_successfully gate makes the API wait for it.
+#
+# Built with `dotnet ef migrations bundle`, so the artefact is a self-describing
+# executable containing the migrations themselves — not a loose .sql file that can
+# drift from the model it came from.
+# ==============================================================================
+
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+
+# See Dockerfile.api for why .editorconfig is copied.
+COPY global.json .editorconfig Directory.Build.props Directory.Build.targets Directory.Packages.props ./
+COPY .config/dotnet-tools.json .config/
+COPY src/TransactionOrchestration.Domain/TransactionOrchestration.Domain.csproj                 src/TransactionOrchestration.Domain/
+COPY src/TransactionOrchestration.Application/TransactionOrchestration.Application.csproj       src/TransactionOrchestration.Application/
+COPY src/TransactionOrchestration.Infrastructure/TransactionOrchestration.Infrastructure.csproj src/TransactionOrchestration.Infrastructure/
+
+# dotnet-ef is pinned in .config/dotnet-tools.json to the same version as the EF Core
+# packages, so the bundle is built by the tooling that matches the runtime.
+RUN dotnet tool restore
+RUN dotnet restore src/TransactionOrchestration.Infrastructure/TransactionOrchestration.Infrastructure.csproj
+
+COPY src/ src/
+
+RUN dotnet ef migrations bundle \
+        --project src/TransactionOrchestration.Infrastructure/TransactionOrchestration.Infrastructure.csproj \
+        --startup-project src/TransactionOrchestration.Infrastructure/TransactionOrchestration.Infrastructure.csproj \
+        --configuration Release \
+        --output /app/migrate \
+        --force
+
+# ------------------------------------------------------------------------------
+FROM mcr.microsoft.com/dotnet/runtime:8.0 AS final
+
+WORKDIR /app
+COPY --from=build /app/migrate ./migrate
+
+ENV DOTNET_EnableDiagnostics=0
+
+USER $APP_UID
+
+# Connection comes from ORCHESTRATION_MIGRATION_CONNECTION via the design-time factory,
+# not from a --connection argument. A password on the command line is visible in
+# `docker inspect` and in the container's process list; an environment variable is at
+# least confined to the process.
+ENTRYPOINT ["./migrate"]

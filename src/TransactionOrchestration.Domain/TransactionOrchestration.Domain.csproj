@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Domain depends on nothing. No ProjectReference, no PackageReference — not even
+    logging abstractions. The moment this file has an ItemGroup in it, something has
+    gone wrong and the reviewer should ask why.
+  -->
+
+</Project>

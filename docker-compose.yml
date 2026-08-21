@@ -1,0 +1,112 @@
+﻿name: transaction-orchestration
+
+# ==============================================================================
+# One command from clone to running:   docker compose up --build
+#
+# CREDENTIALS IN THIS FILE ARE LOCAL-DEVELOPMENT ONLY.
+# They are defaults for a throwaway container on a developer's laptop, deliberately
+# committed so a reviewer needs no setup step. Every one of them is overridable from
+# a .env file (see .env.example). In any deployed environment these come from the
+# platform's secret store and are injected as environment variables - the shape of
+# the configuration does not change, only where the values come from. This is
+# covered in docs/security-review.md.
+# ==============================================================================
+
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: orchestration-postgres
+    environment:
+      # The OWNER role. Owns the schema, runs migrations, never serves traffic.
+      POSTGRES_USER: ${DB_OWNER_USER:-orchestration_owner}
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:-local_owner_password_dev_only}
+      POSTGRES_DB: ${DB_NAME:-transaction_orchestration}
+      # Consumed by docker/postgres/10-create-application-role.sh to create the
+      # least-privilege runtime role.
+      APP_DB_USER: ${DB_APP_USER:-orchestration_app}
+      APP_DB_PASSWORD: ${DB_APP_PASSWORD:-local_app_password_dev_only}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres:/docker-entrypoint-initdb.d:ro
+    ports:
+      # Exposed so a reviewer can connect with psql and inspect the indexes and
+      # grants for themselves rather than taking the README's word for it.
+      #
+      # Published on 15432, not 5432. Anyone reviewing a backend submission is likely
+      # to have a PostgreSQL already bound to 5432, and "one command from clone to
+      # running" cannot be true if the first command fails on a port collision.
+      # Container-to-container traffic still uses 5432 on the compose network.
+      - "${DB_PORT:-15432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --username=$${POSTGRES_USER} --dbname=$${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  # One-shot. Applies the schema as the OWNER role, then exits. The API and worker
+  # wait for it to complete successfully before they start.
+  migrations:
+    build:
+      context: .
+      dockerfile: Dockerfile.migrations
+    container_name: orchestration-migrations
+    environment:
+      # The OWNER connection. This is the only container that ever sees these
+      # credentials; the API and worker get the least-privilege role.
+      ORCHESTRATION_MIGRATION_CONNECTION: >-
+        Host=postgres;Port=5432;Database=${DB_NAME:-transaction_orchestration};Username=${DB_OWNER_USER:-orchestration_owner};Password=${DB_OWNER_PASSWORD:-local_owner_password_dev_only}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # A migration runner that restarts is a migration runner racing itself.
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: orchestration-api
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_HTTP_PORTS: 8080
+      # Connects as the APPLICATION role: DML only, no DDL, and no UPDATE or DELETE
+      # on the audit table once phase 3 lands.
+      ConnectionStrings__Orchestration: >-
+        Host=postgres;Port=5432;Database=${DB_NAME:-transaction_orchestration};Username=${DB_APP_USER:-orchestration_app};Password=${DB_APP_PASSWORD:-local_app_password_dev_only};Include Error Detail=true
+    ports:
+      - "${API_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrations:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://localhost:8080/health/live || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    container_name: orchestration-worker
+    environment:
+      DOTNET_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ConnectionStrings__Orchestration: >-
+        Host=postgres;Port=5432;Database=${DB_NAME:-transaction_orchestration};Username=${DB_APP_USER:-orchestration_app};Password=${DB_APP_PASSWORD:-local_app_password_dev_only};Include Error Detail=true
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrations:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+

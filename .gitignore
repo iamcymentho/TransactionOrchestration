@@ -1,0 +1,34 @@
+## Build output
+[Bb]in/
+[Oo]bj/
+[Oo]ut/
+[Dd]ebug/
+[Rr]elease/
+artifacts/
+TestResults/
+*.coverage
+coverage*.json
+coverage*.xml
+*.trx
+
+## IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+
+## Local configuration and secrets.
+## appsettings.Development.json IS committed (it holds no secrets and a reviewer
+## needs it); anything named *.Local.json or *.secrets.json is not.
+.env
+*.Local.json
+*.secrets.json
+appsettings.*.Local.json
+
+## OS
+.DS_Store
+Thumbs.db
